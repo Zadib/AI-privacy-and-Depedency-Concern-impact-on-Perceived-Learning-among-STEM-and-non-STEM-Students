@@ -1,5 +1,5 @@
 ---
-title: "How do privacy concerns and concerns about AI dependency effect university students' perceived learning from generative AI tools?"
+title: "AI Concerns and Perceived Learning: Evidence from STEM and Non-STEM University Students in Indonesia"
 author: "Adib Zainab & Wang Boxiong"
 date: "2026-12-16"
 output:
@@ -18,11 +18,9 @@ library(tidyverse)
 library(sandwich)
 library(lmtest)
 
-# For Zainab 
-data <- read_excel("/Users/zainabadib/Documents/StatsFinalProject/Dataset of AI Adoption Usage among Students in Indonesia Higher Education.xlsx")
+# Download the dataset from Mendeley Data (see README) and place it in this folder
+data <- read_excel("Data/Dataset of AI Adoption Usage among Students in Indonesia Higher Education.xlsx")
 
-# For Box
-#data<- read_excel("(final)Dataset of AI Adoption Usage among Students in Indonesia Higher Education.xlsx")
 # The sheet has 535 students, then blank rows and a codebook.
 # Keep only rows where "Respondent" is a number.
 
@@ -126,8 +124,11 @@ hist(d$perceived_learning, main = "Perceived learning", xlab = "Index (1 to 4)",
 hist(d$concerns, main = "Concerns about AI", xlab = "Index (1 to 4)", col = "lightgreen")
 ```
 
-### Research Question 
-Are students' AI-related concerns, specifically about data privacy and dependency on AI, associated with higher or lower perceived learning from AI? And do the effect of concern differ for students in stem major?
+### Abstract
+We examine whether university students' concerns about data privacy and dependency on AI are associated with their perceived learning from generative AI tools, using survey data from Indonesia (estimation sample: 414 students). Contrary to our first hypothesis, concerns are positively associated with perceived learning in the baseline model. The association is significantly stronger among STEM students than among non-STEM students. Among non-STEM students it is small and not statistically significant once optimism and continuance intention are included. These results are correlational and do not establish causation.
+
+### Research Question
+Are students' AI-related concerns, specifically about data privacy and dependency on AI, associated with higher or lower perceived learning from AI? And does this association differ between students in STEM and non-STEM majors?
 
 
 ### Background
@@ -149,7 +150,9 @@ Indonesia provides a relevant context for examining these relationships. Located
 
 ### Methods
 We present five models. All models use the same estimation sample of 414 observations after excluding observations with missing values in the variables included in the analysis.
-The first model regresses perceived learning on AI concerns only. Perceived learning is constructed as an additive index of five Likert-scale items from the survey's performance-expectation section: independent learning, critical engagement, problem-solving, cognitive organization, and information retention. We selected these items because they directly measure learning processes and outcomes. The five items are averaged so that the index remains on the original 1-to-4 scale, with each item ranging from 1 (strongly disagree) to 4 (strongly agree).
+The first model regresses perceived learning on AI concerns only. Perceived learning is constructed as a composite index of five Likert-scale items from the survey's performance-expectation section: independent learning, critical engagement, problem-solving, cognitive organization, and information retention. We selected these items because they directly measure learning processes and outcomes. The five items are averaged so that the index remains on the original 1-to-4 scale, with each item ranging from 1 (strongly disagree) to 4 (strongly agree).
+
+The AI concerns index averages two items: concern about data privacy and worry about becoming too dependent on AI. Attitude is the average of five items. Continuance intention and optimism toward AI are each measured by a single item. All use the same 1-to-4 scale.
 
 We center the AI concerns index at its sample mean (3.08 on the 1 to 4 scale), so a value of 0 represents a student with average concerns. In Models 1 and 2, centering leaves the slope on concerns unchanged and affects only the intercept, which becomes the predicted perceived learning of a student with average concerns (and, in Model 2, zero attitude).
 
@@ -177,7 +180,7 @@ PerceivedLearning_i = \beta_0 + \beta_1 Concerned_i + \beta_2 Attitude_i \\
 $$
 
 
-We expect that $\beta_5 \neq 0$, indicating that the relationship between AI concerns and perceived learning differs between STEM and non-STEM students. This expectation is informed by findings from our previous study of Bangladeshi students, which identified significant differences in AI-related perceptions between students pursuing careers with higher AI exposure and those in less AI-exposed careers. Although occupational AI exposure and academic discipline represent distinct dimensions, these findings suggest that individuals' educational and career backgrounds may shape how they perceive and respond to AI. Accordingly, we expect the effect between AI concerns and perceived learning to differ across STEM and non-STEM students.
+We expect that $\beta_5 \neq 0$, indicating that the relationship between AI concerns and perceived learning differs between STEM and non-STEM students. This expectation is informed by findings from our previous study of Bangladeshi students, which identified significant differences in AI-related perceptions between students pursuing careers with higher AI exposure and those in less AI-exposed careers. Although occupational AI exposure and academic discipline represent distinct dimensions, these findings suggest that individuals' educational and career backgrounds may shape how they perceive and respond to AI. Accordingly, we expect the association between AI concerns and perceived learning to differ across STEM and non-STEM students.
 
 In Model 4, we add two explanatory variables: optimism toward AI and continuance intention to use AI. Siu and White (2025), drawing on the Technology Readiness and Acceptance Model (TRAM), find that technological optimism positively influences perceived usefulness and is among the strongest predictors of intention to use generative AI in higher education. Students with more positive expectations of AI may therefore engage with it more and perceive greater benefits, so we include both variables to examine their associations with perceived learning. They may also account for variation in perceived learning that would otherwise remain unexplained, which can reduce the residual variance ($\hat{\sigma}^2$) and improve the precision of the estimated coefficients.
 
@@ -269,7 +272,7 @@ To test whether the association for STEM students is statistically different fro
 
 Figure 1 plots the predicted relationship between AI concerns and perceived learning for STEM and non-STEM students based on Model 3, holding the other explanatory variables constant. The slope for STEM students is steeper than that for non-STEM students. The two predicted lines intersect at a centered concerns value of approximately $-0.22$, that is, about 0.22 points below the sample mean. Below this point, predicted perceived learning is higher for non-STEM students; above it, predicted perceived learning is higher for STEM students.
 
-After adding optimism and intention in Column (4), the coefficient on concerns for non-STEM students falls to 0.06 and is no longer statistically significant ($p = 0.149$). One possible explanation is that optimism and intention to continue using AI are possible post-treatment variables, that is, they may themselves be shaped by concerns. If so, controlling for them absorbs part of the effect between concerns and perceived learning, and the estimate in this column may understate the total effect. For example, more concerned students may be more pessimistic about AI and less likely to keep using it.
+After adding optimism and intention in Column (4), the coefficient on concerns for non-STEM students falls to 0.06 and is no longer statistically significant ($p = 0.149$). One possible explanation is that optimism and intention to continue using AI are possible post-treatment variables, that is, they may themselves be shaped by concerns. If so, controlling for them absorbs part of the association between concerns and perceived learning, and the estimate in this column may understate the total association. For example, more concerned students may be more pessimistic about AI and less likely to keep using it.
 
 The interaction between concerns and STEM status remains positive and statistically significant (0.17, $p = 0.021$), so the relationship between concerns and perceived learning still differs across the two groups. The implied association is 0.06 for non-STEM students and 0.23 (0.06 + 0.17) for STEM students, a more positive association among STEM students.
 
@@ -349,13 +352,13 @@ Besides the variables in our equation, many unobserved factors,such as studentsâ
 We cannot establish the causal relationship between the variables. It is possible that it is students' over-recognition of AI's ability to facilitate learning and clear awareness of AI's risks lead them to have more concerns about AI.
 
 (3) Measurement error both in the dependent variable and independent variables
-The key variables, perceived learning and AI concerns, rely on respondents' subjective answers. Differences in how students interpret the questions, and their mood when answering, may cause the recorded responses to depart from their true views. Both variables are also averages of only a few Like-rt items (five for perceived learning and two for concerns), which might also limit how precisely they capture the underlying constructs. The two kinds of measurement error have different consequences. Error in the dependent variable, if unrelated to the regressors, does not bias the coefficients but increases the residual variance, so $\hat{\sigma}$ is larger and the estimates are less precise. Error in an independent variable causes attenuation bias, pulling its coefficient toward zero. In this study, attenuation would make the estimated association between concerns and perceived learning smaller in absolute value than the true association.
+The key variables, perceived learning and AI concerns, rely on respondents' subjective answers. Differences in how students interpret the questions, and their mood when answering, may cause the recorded responses to depart from their true views. Both variables are also averages of only a few Likert items (five for perceived learning and two for concerns), which might also limit how precisely they capture the underlying constructs. The two kinds of measurement error have different consequences. Error in the dependent variable, if unrelated to the regressors, does not bias the coefficients but increases the residual variance, so $\hat{\sigma}$ is larger and the estimates are less precise. Error in an independent variable causes attenuation bias, pulling its coefficient toward zero. In this study, attenuation would make the estimated association between concerns and perceived learning smaller in absolute value than the true association.
 
 Mediator Bias:
 In particular, optimism toward AI, continuance intention, and attitude may be influenced by students' concerns about AI. If so, controlling for these variables could account for part of the relationship between AI concerns and perceived learning.  
 
 External Validity:
-This study is based solely on 414 students in Indonesia. And given the rapid development of AI, as well as the different usage environments and policies across different countries, our findings may not necessarily be generalizbale to a broader context.
+This study is based solely on 414 students in Indonesia. And given the rapid development of AI, as well as the different usage environments and policies across different countries, our findings may not necessarily be generalizable to a broader context.
 
 
 ```{r message = FALSE, include = FALSE}
@@ -381,7 +384,7 @@ Afshartous, D., & Preston, R. A. (2011). Key results of interaction models with 
 
 Helmiatin, H., Hidayat, A., & Kahar, M. R. (2024). Investigating the adoption of AI in higher education: A study of public universities in Indonesia. Cogent Education, 11(1), Article 2380175. https://doi.org/10.1080/2331186X.2024.2380175
 
-Phua, [verify authors' initials and full author list]. (2025). [Verify article title]. Big Data and Cognitive Computing, 9(5), Article 131. https://doi.org/10.3390/bdcc9050131 
+Phua, J. T. K., Neo, H.-F., & Teo, C.-C. (2025). Evaluating the impact of artificial intelligence tools on enhancing student academic performance: Efficacy amidst security and privacy concerns. Big Data and Cognitive Computing, 9(5), Article 131. https://doi.org/10.3390/bdcc9050131
 
 Prasetiyo, W. H. (2025). Dataset of AI adoption usage, expectation, attitudes, perceptions, and motivations for learning in higher education (Version 1) [Data set]. Mendeley Data. https://doi.org/10.17632/b89t4x2c2y.1
 
