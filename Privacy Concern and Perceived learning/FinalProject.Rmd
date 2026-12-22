@@ -1,0 +1,457 @@
+---
+title: "How do privacy concerns and concerns about AI dependency effect university students' perceived learning from generative AI tools?"
+author: "Adib Zainab & Wang Boxiong"
+date: "2026-12-16"
+output:
+  pdf_document:
+    latex_engine: xelatex
+header-includes:
+- \usepackage{float}
+- \usepackage{graphicx}
+---
+
+```{r message = FALSE, include = FALSE}
+library(readxl)  
+library(car) 
+library(stargazer)
+library(tidyverse)
+library(sandwich)
+library(lmtest)
+
+# For Zainab 
+data <- read_excel("/Users/zainabadib/Documents/StatsFinalProject/Dataset of AI Adoption Usage among Students in Indonesia Higher Education.xlsx")
+
+# For Box
+#data<- read_excel("(final)Dataset of AI Adoption Usage among Students in Indonesia Higher Education.xlsx")
+# The sheet has 535 students, then blank rows and a codebook.
+# Keep only rows where "Respondent" is a number.
+
+data$Respondent <- suppressWarnings(as.numeric(data$Respondent))
+data <- data[!is.na(data$Respondent), ]
+
+nrow(data)   # should be 535
+```
+
+
+```{r message = FALSE, include = FALSE}
+# Clean the data
+# All questions use a 1 to 4 scale. A few answers are "5", which is not possible, so we turn them into missing values (`NA`).
+
+# All the variables qwe use in our analysis
+items <- c("PE3", "PE4", "PE5", "PE18", "PE20",
+           "ATU1", "ATU2", "ATU3", "ATU4", "ATU5",
+           "AUP2", "AUP3")
+
+for (item in items) {
+  data[[item]] <- as.numeric(data[[item]])
+  data[[item]][data[[item]] < 1 | data[[item]] > 4] <- NA
+}
+```
+
+```{r message = FALSE, include = FALSE}
+# Create the variables 
+# Outcome: average perceived learning:independent_learning = PE3, critical_engagement = PE4, problem_solving = PE5, cognitive_organization = PE18, retention_of_information = PE20
+data$perceived_learning <- rowMeans(data[, c("PE3", "PE4", "PE5", "PE18", "PE20")], na.rm = TRUE)
+
+# Main Predictor: average concerns about AI: AUP2 = privacy concern, AUP3 = worry about becoming too dependent
+data$concerns <- rowMeans(data[, c("AUP2", "AUP3")], na.rm = TRUE)
+
+# Attitude toward AI: positive_learning_tool = ATU1, prefer_ai_over_traditional_learning = ATU2, enjoy_ai_use = ATU3, enjoy_ai_learning = ATU4, ai_transfromation_beliefs = ATU5 
+data$attitude <- rowMeans(data[, c("ATU1", "ATU2", "ATU3", "ATU4", "ATU5")], na.rm = TRUE)
+
+# Create variable intention to use for academic purposes for control 
+data$intention <- data$MIUA1
+
+# Create variable optimism to use AI for learning(I am strongly optimistic about the future of AI based learning material in education)
+data$optimism <- data$AUP5
+
+# Students with no answers at all get NaN; turn those into NA
+data$perceived_learning[is.nan(data$perceived_learning)] <- NA
+data$attitude[is.nan(data$attitude)] <- NA
+data$concerns[is.nan(data$concerns)] <- NA
+data$intention[is.na(data$intention)] <- NA
+data$optimism[is.na(data$optimism)] <- NA
+```
+
+
+
+```{r message = FALSE, include = FALSE}
+## Control Variables 
+# Make sure the code columns are numbers
+for (col in c("Gender", "University", "Level of Education", "Fields of Study")) {
+  data[[col]] <- as.numeric(data[[col]])
+}
+
+# male = 1 if male, 0 if female (in the data: 1 = male, 2 = female)
+data$male <- ifelse(data$Gender == 1, 1, 0)
+
+# public_uni = 1 if public university, 0 if private
+data$public_uni <- ifelse(data$University == 1, 1, 0)
+
+# Education level: 1 = Associate (D3), 2 = Undergraduate (S1). Code 3 is unclear, so set to NA.
+data$undergrad <- ifelse(data$`Level of Education` == 2, 1,
+                  ifelse(data$`Level of Education` == 1, 0, NA))
+
+# Field of study: group the 8 fields into 3 groups. Code 0 is unclear, so it stays NA.
+field <- data$`Fields of Study`
+data$field <- NA
+data$field[field %in% c(2, 6, 7)] <- "Social Science"   # social science, economics, education
+data$field[field %in% c(1, 3, 4)] <- "STEM"             # natural science, engineering, math
+data$field[field %in% c(5, 8)]    <- "Art"              # language, arts
+
+data$field <- factor(data$field, levels = c("Social Science", "STEM", "Art"))
+
+data$stem <- ifelse(data$field == "STEM", 1, 0)
+data$science <- ifelse(data$field == "Social Science", 1, 0)
+data$art <- ifelse(data$field == "Art", 1, 0)
+
+## To keep observations for all models the same 
+vars <- c("perceived_learning", "concerns", "attitude", "male", "public_uni", "field", "stem", "science", "art", "optimism", "intention")
+
+d <- data[complete.cases(data[, vars]), ]
+
+nrow(d)   # number of students used in the models
+
+#Concerns about AI is mean-centered (the sample mean is subtracted from each observation) before it is entered into the models. Because the models include an interaction between concerns and stem, the coefficient on stem would otherwise represent the stem difference at a concern score of zero, a value outside the 1–4 scale. Centering makes this coefficient the stem difference at the average level of concern, and the coefficient on concerns the association for the reference group (Art). Centering is a linear transformation, so it does not change the interaction estimate, the model fit, or the predicted values. 
+
+# Mean of Concerns 
+round(mean(d$concerns), 2)
+
+# Center concerns: subtract the average
+d$concerns_c <- d$concerns - mean(d$concerns)
+
+## Histogram of perceived learning to see the distibution 
+hist(d$perceived_learning, main = "Perceived learning", xlab = "Index (1 to 4)", col = "lightblue")
+## Histogram of concerned
+hist(d$concerns, main = "Concerns about AI", xlab = "Index (1 to 4)", col = "lightgreen")
+```
+
+### Research Question 
+Are students' AI-related concerns, specifically about data privacy and dependency on AI, associated with higher or lower perceived learning from AI? And do the effect of concern differ for students in stem major?
+
+
+### Background
+Generative AI tools have spread rapidly through higher education, but students' views are not uniformly positive. Alongside perceived benefits, students report concerns about data privacy and becoming overly dependent on AI (Wang, Li, & Cong, 2025). Quantitative studies suggest that such perceptions shape adoption: Phua et al. (2025) found that confidence in AI security and privacy was positively associated with adoption intentions, and Helmiatin et al. (2024) found that perceived risks negatively influenced students' attitudes toward AI adoption. Together, this work shows that concerns and perceived risks matter for whether students adopt AI, but it says little about what students gain from using it.
+
+Indeed, much of the existing research focuses on adoption, acceptance, and behavioral intention, and comparatively little examines how students' concerns relate to their perceived learning from AI tools. This gap matters because willingness to adopt AI does not necessarily translate into perceptions that AI supports learning. It also matters because AI-related concerns are not uniform. Concerns about data privacy and over-dependence may reflect different reservations about using AI in academic settings, and each may carry distinct implications for learning.
+
+A further question is whether this relationship is consistent across academic disciplines. Students in STEM and non-STEM fields may encounter different academic tasks and use AI tools for different purposes, which may shape how they perceive both the risks and the learning benefits of these tools.
+
+Against this background, this study examines the association between AI concerns and perceived learning among Indonesian university students, using survey data from 535 students in Indonesian higher education (Prasetiyo, 2025). It measures concerns about data privacy and over-dependence jointly in a single index and tests whether the relationship differs between STEM and non-STEM students.
+Based on the preceding discussion, we propose the following hypotheses:
+
+Hypothesis 1 (H1): Greater concerns about AI are negatively associated with students' perceived learning from AI tools.
+
+Hypothesis 2 (H2): The association between AI concerns and perceived learning from AI tools differs between STEM and non-STEM students.
+
+Indonesia provides a relevant context for examining these relationships. Located in Southeast Asia, Indonesia is a middle-income economy that has prioritized higher education, including investment in STEM programs. As generative AI becomes increasingly popular among Indonesian university students, their perceptions of its benefits and potential risks are still evolving. Understanding how these concerns relate to perceived learning can provide insights into students' engagement with AI and inform efforts to promote its responsible use in higher education.
+
+
+### Methods
+We present five models. All models use the same estimation sample of 414 observations after excluding observations with missing values in the variables included in the analysis.
+The first model regresses perceived learning on AI concerns only. Perceived learning is constructed as an additive index of five Likert-scale items from the survey's performance-expectation section: independent learning, critical engagement, problem-solving, cognitive organization, and information retention. We selected these items because they directly measure learning processes and outcomes. The five items are averaged so that the index remains on the original 1-to-4 scale, with each item ranging from 1 (strongly disagree) to 4 (strongly agree).
+
+We center the AI concerns index at its sample mean (3.08 on the 1 to 4 scale), so a value of 0 represents a student with average concerns. In Models 1 and 2, centering leaves the slope on concerns unchanged and affects only the intercept, which becomes the predicted perceived learning of a student with average concerns (and, in Model 2, zero attitude).
+
+Centering matters most in Models 3 to 5, where concerns interacts with STEM status. There, the coefficient on STEM is the difference in perceived learning between STEM and non-STEM students when concerns equals zero. With an uncentered index, zero lies outside the observed range (1 to 4), so that difference would describe a student who does not exist. With centering, it is the gap at average concerns. Centering changes the intercept and the STEM coefficient, but it leaves the interaction coefficient, its significance, and the slope on concerns for non-STEM students (the reference group) unchanged (Afshartous & Preston, 2011).
+
+
+$$
+PerceivedLearning_i = \beta_0 + \beta_1 Concerned_i + \varepsilon_i
+$$
+We expect that $\beta_1 < 0$. As discussed above, Helmiatin et al. (2024) find a negative correlation between perceived risks associated with AI use and AI adoption. Although risk perceptions and concerns are not necessarily equivalent concepts, they are related and can be examined within a common analytical framework. Building on this finding, we expect that greater concerns about AI may discourage students from using AI tools and lower their expectations of the benefits these tools can provide. Consequently, students who express greater concerns about AI may also report lower levels of perceived learning from AI tools.
+
+Other factors may be correlated with concerns about AI and also affect perceived learning, and omitting them would bias the estimate on concerns (omitted variable bias). Students' general attitude toward AI is one likely candidate. Students with more positive attitudes may have greater confidence in AI's capabilities and report higher perceived learning ($\beta_2 > 0$), and attitude may also be correlated with concerns. We therefore add attitude in Model 2. Because attitude may also explain additional variation in perceived learning, including it can reduce $\hat{\sigma}$ and the standard error of $\hat\beta_1$, provided attitude and concerns are not highly correlated.
+
+$$
+PerceivedLearning_i = \beta_0 + \beta_1 Concerned_i + \beta_2 Attitude_i + \varepsilon_i
+$$
+
+Model 3 asks whether the relationship between concerns and perceived learning differs across academic disciplines. Prior research suggests that it might: Qomariyah and Heriyanni (2026), studying Indonesian university students, find significant differences between STEM and non-STEM students in AI-related ethical anxiety, social influence, and facilitating conditions. To test this, we group the survey's eight fields of study into three categories: STEM (natural sciences, engineering, and mathematics), Social Science (social sciences, economics, and education), and Art (language and arts). Art is the reference category, and $STEM_i$ and $Science_i$ are dummy variables equal to 1 for students in those groups, so $\beta_3$ and $\beta_4$ compare each group with Art majors at the same level of concerns. We also add an interaction between STEM status and concerns. The interaction coefficient, $\beta_5$, is the difference in the slope of concerns between STEM students and all other students, so the concerns coefficient ($\beta_1$) is the slope for non-STEM students (Social Science and Art).
+
+$$
+\begin{aligned}
+PerceivedLearning_i = \beta_0 + \beta_1 Concerned_i + \beta_2 Attitude_i \\
++ \beta_3 STEM_i + \beta_4 SocialScience_i + \beta_5 (STEM_i \times Concerned_i) + \varepsilon_i
+\end{aligned}
+$$
+
+
+We expect that $\beta_5 \neq 0$, indicating that the relationship between AI concerns and perceived learning differs between STEM and non-STEM students. This expectation is informed by findings from our previous study of Bangladeshi students, which identified significant differences in AI-related perceptions between students pursuing careers with higher AI exposure and those in less AI-exposed careers. Although occupational AI exposure and academic discipline represent distinct dimensions, these findings suggest that individuals' educational and career backgrounds may shape how they perceive and respond to AI. Accordingly, we expect the effect between AI concerns and perceived learning to differ across STEM and non-STEM students.
+
+In Model 4, we add two explanatory variables: optimism toward AI and continuance intention to use AI. Siu and White (2025), drawing on the Technology Readiness and Acceptance Model (TRAM), find that technological optimism positively influences perceived usefulness and is among the strongest predictors of intention to use generative AI in higher education. Students with more positive expectations of AI may therefore engage with it more and perceive greater benefits, so we include both variables to examine their associations with perceived learning. They may also account for variation in perceived learning that would otherwise remain unexplained, which can reduce the residual variance ($\hat{\sigma}^2$) and improve the precision of the estimated coefficients.
+
+However, optimism and continuance intention may themselves be shaped by students' concerns about AI, which would make them post-treatment variables. Controlling for them could then absorb part of the association between concerns and perceived learning, and the coefficient on concerns may understate the total association. Model 4 should therefore be read as the association between concerns and perceived learning conditional on optimism and continuance intention, not necessarily the overall association.
+
+$$
+\begin{aligned}
+PerceivedLearning_i = \beta_0 + \beta_1 Concerned_i + \beta_2 Attitude_i \\
++ \beta_3 STEM_i + \beta_4 SocialScience_i \\
++ \beta_5 (STEM_i \times Concerned_i) \\
++ \beta_6 Intention_i + \beta_7 Optimism_i + \varepsilon_i
+\end{aligned}
+$$
+
+Finally, Model 5 introduces gender and university type as additional control variables to account for potential demographic and institutional differences in perceived learning. Including these variables allows us to examine whether the estimated associations between AI concerns and perceived learning remain similar after accounting for these characteristics.
+
+
+$$
+\begin{aligned}
+PerceivedLearning_i =\;& \beta_0 + \beta_1 Concerned_i + \beta_2 Attitude_i \\
+&+ \beta_3 STEM_i + \beta_4 SocialScience_i \\
+&+ \beta_5 (STEM_i \times Concerned_i) \\
+&+ \beta_6 Intention_i + \beta_7 Optimism_i \\
+&+ \beta_8 Male_i + \beta_9 PublicUni_i + \varepsilon_i
+\end{aligned}
+$$
+
+```{r message = FALSE, include = FALSE}
+# Create Models 
+# Model 1
+model1 <- lm(perceived_learning ~ concerns_c, data = d)
+summary(model1)
+
+# Model 2 with attitude 
+model2 <- lm(perceived_learning ~ concerns_c + attitude, data = d)
+summary(model2)
+
+# Model 3 with the interaction terms
+model3 <- lm(perceived_learning ~ concerns_c + attitude + stem + (stem * concerns_c) + science, data = d)
+summary(model3)
+
+# Model 4 adding the controls
+model4 <-lm(perceived_learning ~ concerns_c + attitude + stem +(stem * concerns_c) + science + optimism + intention, data = d)
+summary(model4)
+
+# Model 5 
+model5 <-lm(perceived_learning ~ concerns_c + attitude + stem + (stem * concerns_c) + science + optimism + intention + male + public_uni, data = d)
+summary(model5)
+```
+
+<center>
+
+```{r results='asis', echo = FALSE, warning=FALSE, message=FALSE}
+
+stargazer(model1, model2, model3, model4, model5,
+          type = "latex",               # LaTeX output for knitting to PDF
+          title = "OLS Regression Results",
+          digits = 2,                   # only show 2 digits in results
+          header = FALSE,               # suppresses a copyright note
+          # Display only n, R-squared, and std error of regression for fit stats
+          keep.stat = c("n", "rsq", "ser"),
+          # Set the row order: the interaction goes right below STEM
+          # (variables not listed here follow in their original order)
+          order = c("^concerns_c$", "^attitude$", "^stem", "concerns_c:stem"),
+          # Labels are assigned by position, so they must match the row order
+          covariate.labels = c("Concerns (centered)", "Attitude", "STEM",
+                               "Concerns x STEM", "SocialScience", "Optimism", "Intention",
+                               "Male", "Public university"),
+          dep.var.labels = "Perceived learning",   # name of the outcome variable
+          no.space = TRUE,
+          notes = "Standard errors in parentheses.",
+          star.cutoffs = c(0.05, 0.01, 0.001),
+          notes.append = TRUE)             
+```
+
+</center>
+
+<br>
+
+
+### Results
+Column (1) presents the baseline regression of perceived learning from AI on students' concerns about AI. The estimated association is positive and statistically significant: a one-unit increase in AI concerns is associated with a 0.30-point increase in perceived learning ($p < 0.001$). In standardized terms, a one standard deviation increase in concerns is associated with a 0.35 standard deviation increase in perceived learning (see Appendix A for the standardized results). This result does not support Hypothesis 1 (H1). Instead of a negative association between concerns and perceived learning, we find a positive and statistically significant one. One interpretation is that concerns about the risks of AI, such as privacy and over-dependence, do not prevent students from recognizing its educational benefits. Students may be aware of these risks while still viewing AI as a useful tool for learning.
+
+In Column (2), after controlling for students' attitudes toward AI, the coefficient on concerns falls from 0.30 to 0.14 but remains positive and statistically significant ($p < 0.001$). This suggests that part of the baseline association reflects the fact that students with more favorable attitudes toward AI also report greater concerns and greater perceived learning. In standardized terms, a one standard deviation increase in concerns is associated with a 0.17 standard deviation increase in perceived learning. Adding attitude also improves model fit: the residual standard error ($\hat{\sigma}$) decreases from 0.57 to 0.49, meaning the model's predictions of perceived learning are, on average, closer to the observed values. 
+
+Columns (3) through (5) add an interaction between AI concerns and STEM major status to test whether the relationship between concerns and perceived learning differs across academic disciplines. In Column (3), the coefficient on concerns (0.08) is the estimated association for non-STEM students, the reference group. The interaction coefficient is positive and statistically significant (0.20, $p = 0.008$), indicating that the association is more positive among STEM students. The estimated association for STEM students is 0.28 (0.08 + 0.20), compared with 0.08 for non-STEM students. In standardized terms, a one standard deviation increase in concerns is associated with a 0.10 standard deviation increase in perceived learning among non-STEM students and a 0.33 standard deviation increase (0.10 + 0.23) among STEM students. Because the interaction is statistically significant, we reject the null hypothesis of no difference between STEM and non-STEM students, which supports Hypothesis 2 (H2) that the association between AI concerns and perceived learning differs by field of study. The interaction remains positive and significant at the 5 percent level in Columns (4) and (5).
+
+To test whether the association for STEM students is statistically different from zero, we conducted an additional $F$-test on Model 3 (Column 3). The test rejects the null hypothesis that the sum of the concerns coefficient and its interaction with STEM status equals zero ($H_0: \beta_1 + \beta_5 = 0$; $F(1, 408) = 20.387$, $p < 0.001$). The association between AI concerns and perceived learning is therefore positive and statistically significant among STEM students. Among non-STEM students, it is significant only at the 10 percent level ($p = 0.067$).
+
+Figure 1 plots the predicted relationship between AI concerns and perceived learning for STEM and non-STEM students based on Model 3, holding the other explanatory variables constant. The slope for STEM students is steeper than that for non-STEM students. The two predicted lines intersect at a centered concerns value of approximately $-0.22$, that is, about 0.22 points below the sample mean. Below this point, predicted perceived learning is higher for non-STEM students; above it, predicted perceived learning is higher for STEM students.
+
+After adding optimism and intention in Column (4), the coefficient on concerns for non-STEM students falls to 0.06 and is no longer statistically significant ($p = 0.149$). One possible explanation is that optimism and intention to continue using AI are possible post-treatment variables, that is, they may themselves be shaped by concerns. If so, controlling for them absorbs part of the effect between concerns and perceived learning, and the estimate in this column may understate the total effect. For example, more concerned students may be more pessimistic about AI and less likely to keep using it.
+
+The interaction between concerns and STEM status remains positive and statistically significant (0.17, $p = 0.021$), so the relationship between concerns and perceived learning still differs across the two groups. The implied association is 0.06 for non-STEM students and 0.23 (0.06 + 0.17) for STEM students, a more positive association among STEM students.
+
+Column (5) adds gender and university type as controls. Neither is individually statistically significant, and a joint $F$-test fails to reject the null hypothesis that both coefficients equal zero ($F(2, 404) = 0.629$, $p = 0.534$). Conditional on the other explanatory variables, gender and university type therefore might be irrelevant variables in our data. The distribution of university type is also highly imbalanced, with 361 students at public universities and only 50 at private universities, which limits the precision of any comparison between the two groups as the variance of this variable is low.
+
+In summary, the results do not support Hypothesis 1 (H1). AI concerns are positively, rather than negatively, associated with perceived learning in the baseline model, and none of the specifications shows a statistically significant negative association. In contrast, the results support Hypothesis 2 (H2). The interaction between AI concerns and STEM status is positive and statistically significant in Columns (3) through (5), indicating that the association between AI concerns and perceived learning differs between STEM and non-STEM students. Specifically, the estimated association is positive and statistically significant among STEM students across these specifications. Among non-STEM students, the association is marginally significant in Column (3) but becomes statistically insignificant after optimism and intention are introduced in Columns (4) and (5). Overall, these findings provide consistent evidence that the positive association between AI concerns and perceived learning is stronger among STEM students than among non-STEM students.
+
+One possible interpretation is that concerns about AI do not reflect a negative view of its educational value. Students may recognize both its benefits and its risks, and those more aware of privacy risks or over-dependence may engage with AI more critically and deliberately. The pattern may be stronger among STEM students because their coursework often involves technical problem-solving tasks for which AI can offer useful explanations, and because they may be better positioned to judge where AI is reliable and where it is not. 
+
+
+```{r interaction-plot-adjusted, echo=FALSE, warning=FALSE, message=FALSE, fig.cap="Predicted perceived learning by AI-related concerns and STEM major status."}
+
+# plotting the difference from model 3 based on predicted perceived learning
+# Create prediction data
+newdata <- expand.grid(
+  concerns_c = seq(min(d$concerns_c, na.rm = TRUE),
+                   max(d$concerns_c, na.rm = TRUE),
+                   length.out = 100),
+  stem = c(0, 1)
+)
+
+# Hold continuous controls at their means
+newdata$attitude <- mean(d$attitude, na.rm = TRUE)
+newdata$science <- mean(d$science, na.rm = TRUE)
+newdata$optimism <- mean(d$optimism, na.rm = TRUE)
+newdata$intention <- mean(d$intention, na.rm = TRUE)
+
+# Hold categorical controls at their reference categories
+newdata$male <- 0
+newdata$public_uni <- 0
+newdata$undergrad <- 0
+
+# Calculate adjusted predictions and standard errors
+X <- model.matrix(
+  delete.response(terms(model3)),
+  newdata,
+  contrasts.arg = model3$contrasts
+)
+
+newdata$predicted <- predict(model3, newdata = newdata)
+newdata$se <- sqrt(diag(X %*% vcov(model3) %*% t(X)))
+
+# 95% confidence intervals
+newdata$lower <- newdata$predicted - 1.96 * newdata$se
+newdata$upper <- newdata$predicted + 1.96 * newdata$se
+
+# Label STEM groups
+newdata$group <- factor(newdata$stem,
+                        levels = c(0, 1),
+                        labels = c("Non-STEM", "STEM"))
+
+# Plot
+ggplot(newdata, aes(x = concerns_c, y = predicted,
+                    color = group)) +
+  geom_line(linewidth = 1.2) +
+  scale_color_manual(values = c("Non-STEM" = "#D55E00",
+                                "STEM" = "#0072B2")) +
+  labs(
+    x = "AI-related concerns (centered)",
+    y = "Estimated perceived learning",
+    color = NULL
+  ) +
+  theme_minimal(base_size = 12) +
+  theme(
+    panel.grid = element_blank(),
+    legend.position = "top",
+    legend.justification = "left"
+  )
+```
+
+### Limitations
+\textbf{Endogeneity}\par
+(1) Omitted variable bias
+Besides the variables in our equation, many unobserved factors,such as students’ prior AI proficiency, prior academic performance and personal AI usage and experience, also influence their AI concerns and perceived learning performance of AI, causing omitted variable bias.
+
+(2) Reverse Causality
+We cannot establish the causal relationship between the variables. It is possible that it is students' over-recognition of AI's ability to facilitate learning and clear awareness of AI's risks lead them to have more concerns about AI.
+
+(3) Measurement error both in the dependent variable and independent variables
+The key variables, perceived learning and AI concerns, rely on respondents' subjective answers. Differences in how students interpret the questions, and their mood when answering, may cause the recorded responses to depart from their true views. Both variables are also averages of only a few Like-rt items (five for perceived learning and two for concerns), which might also limit how precisely they capture the underlying constructs. The two kinds of measurement error have different consequences. Error in the dependent variable, if unrelated to the regressors, does not bias the coefficients but increases the residual variance, so $\hat{\sigma}$ is larger and the estimates are less precise. Error in an independent variable causes attenuation bias, pulling its coefficient toward zero. In this study, attenuation would make the estimated association between concerns and perceived learning smaller in absolute value than the true association.
+
+Mediator Bias:
+In particular, optimism toward AI, continuance intention, and attitude may be influenced by students' concerns about AI. If so, controlling for these variables could account for part of the relationship between AI concerns and perceived learning.  
+
+External Validity:
+This study is based solely on 414 students in Indonesia. And given the rapid development of AI, as well as the different usage environments and policies across different countries, our findings may not necessarily be generalizbale to a broader context.
+
+
+```{r message = FALSE, include = FALSE}
+## F-tests
+# Additional tests 
+
+# Checking if male and public-university = 0
+# male=public_uni=0
+linearHypothesis(model5, c("male = 0", "public_uni = 0"))
+# They are not jointly statistically significant 
+
+# F test for concern + stem_concern = 0 based on model 3
+linearHypothesis(model3, "concerns_c + concerns_c:stem = 0")
+
+```
+
+
+
+
+### References
+
+Afshartous, D., & Preston, R. A. (2011). Key results of interaction models with centering. Journal of Statistics Education, 19(3). https://doi.org/10.1080/10691898.2011.11889620
+
+Helmiatin, H., Hidayat, A., & Kahar, M. R. (2024). Investigating the adoption of AI in higher education: A study of public universities in Indonesia. Cogent Education, 11(1), Article 2380175. https://doi.org/10.1080/2331186X.2024.2380175
+
+Phua, [verify authors' initials and full author list]. (2025). [Verify article title]. Big Data and Cognitive Computing, 9(5), Article 131. https://doi.org/10.3390/bdcc9050131 
+
+Prasetiyo, W. H. (2025). Dataset of AI adoption usage, expectation, attitudes, perceptions, and motivations for learning in higher education (Version 1) [Data set]. Mendeley Data. https://doi.org/10.17632/b89t4x2c2y.1
+
+Qomariyah, N. N., & Heriyanni, E. (2026). Ethical readiness and behavioral intention toward generative AI: Student perspectives from STEM and non-STEM disciplines in Indonesian higher education. Journal of Information, Communication and Ethics in Society, 1–25. https://doi.org/10.1108/JICES-05-2025-0100 
+
+Siu, B., & White, J. (2025). When ease becomes a barrier: What influences student intentions to use Generative AI in higher education? British Educational Research Journal, 51(6), 2893–2919. https://doi.org/10.1002/berj.4206 
+
+Wang, N., Li, Y., & Cong, F. (2025). University students' privacy concerns towards generative artificial intelligence. Journal of Academic Ethics, 23, 2401–2422. https://doi.org/10.1007/s10805-025-09658-4 
+
+
+### Appendix
+
+```{r std-models, echo=FALSE, message=FALSE, warning=FALSE}
+# Work on a copy so the unstandardized models stay untouched
+d_z <- d
+
+# Z-score the continuous variables (mean 0, SD 1).
+# concerns_c is already centered
+d_z$perceived_learning_z <- as.numeric(scale(d_z$perceived_learning))
+d_z$concerns_z  <- as.numeric(scale(d_z$concerns_c))
+d_z$attitude_z <- as.numeric(scale(d_z$attitude))
+d_z$optimism_z <- as.numeric(scale(d_z$optimism))
+d_z$intention_z  <- as.numeric(scale(d_z$intention))
+
+# Dummies (stem, science) stay 0/1.
+# The interaction is built from the standardized concerns, via ":" in the formula.
+
+m1_z <- lm(perceived_learning_z ~ concerns_z, data = d_z)
+
+m2_z <- lm(perceived_learning_z ~ concerns_z + attitude_z, data = d_z)
+
+m3_z <- lm(perceived_learning_z ~ concerns_z + attitude_z + stem +
+             stem:concerns_z + science, data = d_z)
+m4_z <- lm(perceived_learning_z ~ concerns_z + attitude_z + stem +
+             concerns_z:stem + science + optimism_z + intention_z, data = d_z)
+
+m5_z <- lm(perceived_learning_z ~ concerns_z + attitude_z + stem +
+             concerns_z:stem + science + optimism_z + intention_z +
+             male + public_uni, data = d_z)
+```
+
+```{r std-table, echo=FALSE, results='asis', warning = FALSE}
+## Standardized coefficients of table 1 for reference
+cat("\\begin{center}\n")
+stargazer(
+  m1_z, m2_z, m3_z, m4_z, m5_z,
+  type = "latex",
+  header = FALSE,
+  title = "Standardized OLS Estimates of Perceived Learning",
+  label = "tab:std_models",
+  dep.var.labels = "Perceived learning",
+  order = c("^concerns_z$", "^attitude_z$", "^stem$", "concerns_z:stem"),
+  covariate.labels = c(
+    "AI concerns", "Attitude", "STEM",
+    "AI concerns $\\times$ STEM", "Social science",
+    "Optimism", "Intention", "Male", "Public university"
+  ),
+  digits = 2,
+  keep.stat = c("n", "rsq", "ser"),
+  no.space = TRUE,
+  star.cutoffs = c(0.05, 0.01, 0.001),
+  notes = c(
+    "Standard errors in parentheses.",
+    "Continuous variables are standardized; STEM, Science, Male, and Public university are 0/1 dummies."
+  ),
+  notes.append = TRUE,
+  table.placement = "H",
+  font.size = "small"
+)
+
+cat("\\end{center}\n")
+```
+
