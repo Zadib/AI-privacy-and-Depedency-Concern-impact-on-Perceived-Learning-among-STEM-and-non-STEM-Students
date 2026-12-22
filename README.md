@@ -2,7 +2,9 @@
 
 **Authors:** Adib Zainab and Wang Boxiong
 
-**Subtitle:** "PPOL 5200: Accelerated Statistics| Instructor: Michael Bailey"
+**Course:** PPOL 5200: Accelerated Statistics  
+
+**Instructor:** Michael Bailey
 
 ## Research question
 Are students' concerns about data privacy and dependency on AI associated with higher or lower perceived learning from AI? Does this association differ between STEM and non-STEM students?
