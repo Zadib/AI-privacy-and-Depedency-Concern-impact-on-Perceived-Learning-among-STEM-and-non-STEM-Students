@@ -1,6 +1,7 @@
 # AI Concerns and Perceived Learning among STEM and Non-STEM Students
 
 **Authors:** Adib Zainab and Wang Boxiong
+
 **Subtitle:** "PPOL 5200: Accelerated Statistics| Instructor: Michael Bailey"
 
 ## Research question
